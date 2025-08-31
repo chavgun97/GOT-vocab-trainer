@@ -3,6 +3,8 @@ import MainLayout from './components/layout/MainLayout';
 import type { TabType } from './components/layout/Sidebar';
 import { SettingsProvider } from './contexts/SettingsContext';
 import { BuildTab } from './components/tabs/BuildTab';
+import { StudyTab } from './components/tabs/StudyTab';
+import { ManageTab } from './components/tabs/ManageTab';
 
 // Placeholder components for each tab
 const StudyPage: React.FC = () => (
@@ -122,13 +124,13 @@ function App() {
   const renderTabContent = () => {
     switch (activeTab) {
       case 'study':
-        return <StudyPage />;
+        return <StudyTab />;
       case 'build':
         return <BuildTab />;
       case 'coverage':
         return <CoveragePage />;
       case 'manage':
-        return <ManagePage />;
+        return <ManageTab />;
       case 'about':
         return <AboutPage />;
       default:
