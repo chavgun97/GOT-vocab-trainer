@@ -1,0 +1,423 @@
+https://chatgpt.com/c/68ac7607-6bec-8333-ac96-cd8aff1b5139
+# GOT Vocab Trainer — Cursor Project Brief (Single File)
+
+> Цель: собрать все решения и договорённости из чата в **один файл**, чтобы ты мог сразу продолжить разработку в **Cursor**. Внизу — готовый **Cursor Prompt** для автогенерации проекта.
+
+---
+
+## 1) TL;DR
+
+* Приложение: **Game of Thrones Vocab Trainer** (React + TypeScript + Tailwind).
+* Функции: импорт .srt → частотный корпус → колода **до 1000** слов/фраз (B2), SM‑2 расписание (Anki‑подобное), поиск, проверка покрытия текста, **озвучка** через **OpenAI TTS** (лучшее качество) с запасным **Browser SpeechSynthesis**.
+* Фиксы:
+
+  * Исправлена ошибка `NotSupportedError`: добавлен постоянный `<audio>`, проверка `canPlayType`, `Accept` заголовок, чтение реального `Content-Type`, авто‑фолбэк **mp3 → wav**.
+  * Исправлен синтаксис `export default`: `export default function GOTVocabTrainer() { return <App/> }`.
+* Безопасность/UX: ключ OpenAI хранится **локально** (localStorage). Есть панель **самотестов** аудио.
+
+---
+
+## 2) Текущая реализация (что уже работает)
+
+* **Tabs**: `STUDY`, `BUILD`, `COVERAGE`, `MANAGE`, `ABOUT`.
+* **STUDY**: SM‑2 кнопки (Again/Hard/Good/Easy), клавиши: `Space` (показ ответа), `1/2/3/4` — ответы. Кнопка 🔈 произносит термин/пример через OpenAI или браузерный TTS.
+* **BUILD**: загрузка **.srt** (множественно), парсинг блоков → лемма/биграммы, частоты, генерация колоды (настройки: размер, доля фраз).
+* **COVERAGE**: вставляешь любой текст → видишь % покрытия текущей колодой и выученным.
+* **MANAGE**:
+
+  * TTS движок: Browser ⟷ OpenAI;
+  * OpenAI: модель, голос, формат (mp3/wav), тест кнопка;
+  * Самотест: лог поддержки форматов и попытка воспроизведения.
+* **ABOUT**: краткий гид по 90% понимания за счёт топ‑частоты.
+
+### Важные модули/алгоритмы
+
+* **Парсинг субтитров**: `parseSRT` — чистит теги/скобки, склеивает реплики блока.
+* **Нормализация/токенизация**: `normalizeLine` → `tokenize` (нижний регистр, апострофы, дефис → пробел, только латинские буквы/пробелы/').
+* **Корпус**: собирает `tokenFreq`, `bigramFreq`, примеры (до 3 на токен/биграм).
+* **Отбор колоды**: `makeDeckFromCorpus(corpus, size, phraseShare)`. Фразы — частотные биграммы, исключая пары из двух стоп‑слов.
+* **SM‑2 планировщик**:
+
+  * `<3` → сброс репетиций, интервал \~30м.
+  * Ступени 0→1→2, дальше `interval *= ease`; `ease` ограничен `[1.3, 2.8]`.
+* **OpenAI TTS**:
+
+  * POST `https://api.openai.com/v1/audio/speech`
+  * Headers: `Content-Type: application/json`, `Accept: audio/mpeg|audio/wav`, `Authorization: Bearer ...`
+  * Body: `{ model, voice, input, format }`
+  * Используем `<audio>` + `ObjectURL`, уважаем `Content-Type` ответа, fallback mp3→wav.
+
+---
+
+## 3) Ожидаемое поведение (уточнить)
+
+Пожалуйста, подтверди:
+
+1. **🔈 кнопка** в карточке:
+
+   * произносить **только термин/фразу** *или*
+   * если раскрыт блок «Примеры», **читать также выбранный пример**, по нажатию отдельной 🔈 у примера (сейчас так и сделано)?
+2. **Формат аудио по умолчанию** — `mp3` (меньше размер) или `wav` (совместимость)? Сейчас — `mp3` с авто‑фолбэком на `wav`.
+3. В BUILD: порог для фраз — `occurrences >= 5`. Устроит? (Можно сделать настраиваемым.)
+
+---
+
+## 4) Архитектура/данные
+
+**Модели:**
+
+```ts
+// DeckItem
+{
+  id: string;            // стабильный хэш от term
+  term: string;          // токен или биграмма
+  type: 'word'|'phrase';
+  translation?: string;  // пользовательская пометка/перевод
+  occurrences: number;   // частота в корпусе
+  examples: string[];    // до 3 предложений-источников
+  ease: number;          // SM-2 коэффициент легкости
+  interval: number;      // дни до повтора
+  due: string;           // ISO дата следующего повторения
+  reps: number;          // успешные повторы
+  lapses: number;        // ошибки (<3)
+}
+
+// Corpus (из .srt)
+{
+  lines: string[];
+  tokenFreq: Record<string, number>;
+  bigramFreq: Record<string, number>;
+  examples: Record<string, string[]>;
+  tokenCount: number;
+}
+
+// Settings
+{
+  dailyGoal: number;
+  deckSize: number;      // размер генерируемой колоды
+  phraseShare: number;   // доля фраз 0..1
+  ttsRate: number;       // для Browser
+  ttsEngine: 'browser'|'openai';
+  openaiApiKey: string;
+  openaiVoice: string;   // 'alloy' и др.
+  openaiModel: string;   // 'gpt-4o-mini-tts'
+  openaiFormat: 'mp3'|'wav';
+}
+```
+
+**Хранилище:** `localStorage` (прогресс/настройки/корпус/колода).
+**Без сервера** (в демо). Для продакшена — возможен прокси для скрытия ключа.
+
+---
+
+## 5) Ключевые фрагменты (референс‑код)
+
+### 5.1 OpenAI TTS (устойчивый к NotSupportedError)
+
+```ts
+async function speakOpenAI(text: string, opts: {
+  apiKey: string;
+  model?: string; voice?: string; format?: 'mp3'|'wav';
+  audioEl: HTMLAudioElement;
+}) {
+  const format = opts.format || 'mp3';
+  const accept = format === 'mp3' ? 'audio/mpeg' : 'audio/wav';
+
+  // быстрая проверка поддержки
+  if (!opts.audioEl.canPlayType(accept)) {
+    if (format === 'mp3') return speakOpenAI(text, { ...opts, format: 'wav' });
+  }
+
+  const resp = await fetch('https://api.openai.com/v1/audio/speech', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': accept,
+      'Authorization': `Bearer ${opts.apiKey}`,
+    },
+    body: JSON.stringify({
+      model: opts.model || 'gpt-4o-mini-tts',
+      voice: opts.voice || 'alloy',
+      input: text,
+      format,
+    }),
+  });
+
+  if (!resp.ok) {
+    throw new Error(`OpenAI TTS ${resp.status}: ${await resp.text()}`);
+  }
+
+  const ct = resp.headers.get('Content-Type') || accept;
+  const buf = await resp.arrayBuffer();
+  const blob = new Blob([buf], { type: ct });
+  const url = URL.createObjectURL(blob);
+  try {
+    opts.audioEl.src = url;
+    await opts.audioEl.play();
+  } catch (e) {
+    // один фолбэк на wav
+    if (format === 'mp3') return speakOpenAI(text, { ...opts, format: 'wav' });
+    throw e;
+  } finally {
+    // освободить URL после завершения воспроизведения
+    opts.audioEl.onended = () => URL.revokeObjectURL(url);
+  }
+}
+```
+
+### 5.2 SM‑2 планировщик (с шагами 0→1→2)
+
+```ts
+function schedule(item: DeckItem, q: 0|1|2|3|4|5): DeckItem {
+  let { reps, interval, ease, lapses } = item;
+  if (q < 3) { reps = 0; lapses += 1; interval = 0.02; }
+  else if (reps === 0) { interval = (q === 3 ? 1 : 3); reps = 1; }
+  else if (reps === 1) { interval = (q === 3 ? 3 : 6); reps = 2; }
+  else {
+    ease = Math.max(1.3, Math.min(2.8, ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))));
+    interval = Math.max(1, Math.round(interval * ease));
+    reps += 1;
+  }
+  const due = new Date(Date.now() + interval * 86400000).toISOString().slice(0, 10);
+  return { ...item, reps, interval, ease, lapses, due };
+}
+```
+
+### 5.3 Токенизация/парсинг SRT
+
+```ts
+function normalizeLine(line: string) {
+  return line
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\[[^\]]+\]/g, ' ')
+    .replace(/\([^\)]+\)/g, ' ')
+    .replace(/--/g, ' ')
+    .replace(/[“”]/g, '"')
+    .replace(/[’']/g, "'")
+    .replace(/[—–]/g, '-')
+    .replace(/[^A-Za-z' -]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tokenize(text: string) {
+  return normalizeLine(text.toLowerCase()).replace(/-/g, ' ').split(/\s+/).filter(Boolean);
+}
+
+function parseSRT(content: string): string[] {
+  return content.split(/\r?\n\r?\n/).flatMap(block => {
+    const parts = block.split(/\r?\n/).filter(Boolean);
+    if (parts.length < 2) return [];
+    const text = normalizeLine(parts.slice(2).join(' '));
+    return text ? [text] : [];
+  });
+}
+```
+
+---
+
+## 6) Тестирование (Vitest)
+
+Мы добавляем **юнит‑тесты** (в проекте их не было):
+
+**Файлы тестов (предложение):**
+
+* `src/lib/scheduler.spec.ts` — прогресс SM‑2, границы ease/interval.
+* `src/lib/text.spec.ts` — `normalizeLine`, `tokenize`, `parseSRT` на краевых случаях.
+* `src/lib/tts.spec.ts` — мок `fetch` и `HTMLAudioElement` → проверка заголовков/фолбэка mp3→wav.
+
+Примеры тестов:
+
+```ts
+// src/lib/scheduler.spec.ts
+import { describe, it, expect } from 'vitest';
+import { schedule } from './scheduler';
+
+const base = () => ({ id:'x', term:'winter', type:'word' as const, translation:'', occurrences:1, examples:[], ease:2.5, interval:0, due:'1970-01-01', reps:0, lapses:0 });
+
+describe('SM-2 schedule', () => {
+  it('resets on fail (q<3)', () => {
+    const next = schedule(base(), 1);
+    expect(next.reps).toBe(0);
+    expect(next.interval).toBeGreaterThan(0);
+  });
+  it('first good review sets 1-3 days', () => {
+    const g = schedule(base(), 3);
+    const e = schedule(base(), 4);
+    expect([1,3]).toContain(g.interval);
+    expect([1,3]).toContain(e.interval);
+  });
+  it('ease clamped between 1.3 and 2.8', () => {
+    let x = { ...base(), reps: 5, interval: 10, ease: 2.8 };
+    x = schedule(x, 5);
+    expect(x.ease).toBeLessThanOrEqual(2.8);
+    x = { ...x, ease: 1.3 };
+    x = schedule(x, 0);
+    expect(x.ease).toBeGreaterThanOrEqual(1.3);
+  });
+});
+```
+
+```ts
+// src/lib/text.spec.ts
+import { describe, it, expect } from 'vitest';
+import { normalizeLine, tokenize, parseSRT } from './text';
+
+describe('text utils', () => {
+  it('normalizes quotes/brackets/tags', () => {
+    const s = normalizeLine("<i>Shame</i> — (whispers) [music]\nShame!");
+    expect(s.includes('Shame')).toBe(true);
+    expect(s.match(/[<>\[\]()]/)).toBe(null);
+  });
+  it('tokenize splits and lowers', () => {
+    expect(tokenize("Chaos isn't a pit.")).toEqual(['chaos', "isn't", 'a', 'pit']);
+  });
+  it('parseSRT merges multiline blocks', () => {
+    const srt = "1\n00:00:01,000 --> 00:00:02,000\nWinter is coming.\n\n2\n00:00:03,000 --> 00:00:04,000\nYou know nothing, Jon Snow.";
+    const lines = parseSRT(srt);
+    expect(lines.length).toBe(2);
+    expect(lines[0]).toContain('Winter is coming');
+  });
+});
+```
+
+```ts
+// src/lib/tts.spec.ts
+import { describe, it, expect, vi } from 'vitest';
+import { speakOpenAI } from './tts';
+
+describe('tts', () => {
+  it('falls back from mp3 to wav when not supported', async () => {
+    const play = vi.fn().mockResolvedValue(undefined);
+    // минимальный мок audio
+    const audio: any = { canPlayType: (t:string)=> t==='audio/mpeg'? '': 'probably', play, src: '', onended: null };
+
+    // мок fetch → вернём wav body при Accept: audio/wav
+    global.fetch = vi.fn().mockImplementation((url, init: any) => {
+      const accept = init.headers.Accept;
+      const buf = new ArrayBuffer(8);
+      return Promise.resolve({ ok: true, headers: { get: ()=> accept }, arrayBuffer: ()=> Promise.resolve(buf) });
+    });
+
+    await speakOpenAI('hi', { apiKey:'sk-test', model:'gpt-4o-mini-tts', voice:'alloy', format:'mp3', audioEl: audio });
+    expect(play).toHaveBeenCalled();
+  });
+});
+```
+
+---
+
+## 7) UX детали
+
+* Горячие клавиши: `Space`, `1/2/3/4` (study only).
+* Поле поиска фильтрует по `term` (регистронезависимо), кнопка ▶ на элементе — быстро открыть в сессии.
+* В `BUILD` добавить при необходимости ползунок «минимальная частота биграмм».
+
+---
+
+## 8) Роадмап/To‑Do
+
+* [ ] Настраиваемый порог для фраз (`minBigramFreq`).
+* [ ] Экспорт колоды в Anki .apkg (через бэкенд/wasm‑библиотеку, опционально).
+* [ ] Подсветка незнакомых слов в COVERAGE.
+* [ ] Переключатель «читать пример целиком по одной кнопке 🔈 у карточки» (если нужно).
+* [ ] Синхронизация (облако) — позже.
+
+---
+
+## 9) Сборка/запуск (рекомендация)
+
+* **Бандлер**: Vite + React + TS.
+* **UI**: TailwindCSS.
+* **Тесты**: Vitest + jsdom.
+
+Пример `package.json` (фрагмент):
+
+```json
+{
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "vite": "^5.0.0",
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "vitest": "^1.6.0",
+    "jsdom": "^24.0.0",
+    "tailwindcss": "^3.4.0",
+    "postcss": "^8.4.0",
+    "autoprefixer": "^10.4.0"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  }
+}
+```
+
+---
+
+## 10) Cursor Prompt — вставь в Cursor, чтобы он собрал проект
+
+Скопируй всё, что ниже, в новый план/инструкции Cursor:
+
+```md
+You are an expert React/TypeScript engineer. Build a Vite + React + TS app named "got-vocab-trainer" exactly per the spec below. Do not change tests unless they are wrong. Add tests where specified. Deliver production‑ready code.
+
+### Functional spec
+- Single‑page trainer with tabs: STUDY, BUILD, COVERAGE, MANAGE, ABOUT.
+- Import .srt files → build a frequency corpus (token + bigrams) → generate deck of up to N=1000 items with phraseShare≈0.2.
+- Spaced repetition (SM‑2) with steps 0→1→2 and ease clamped [1.3,2.8]. Buttons Again/Hard/Good/Easy map to q=1,2,3,4. Space toggles answer; 1/2/3/4 submit.
+- TTS: primary OpenAI TTS via POST https://api.openai.com/v1/audio/speech with headers { Content-Type: application/json, Accept: audio/mpeg|audio/wav, Authorization: Bearer <key> }. Use a persistent <audio> element, honor response Content-Type, create ObjectURL, and auto‑fallback mp3→wav if play() fails or canPlayType('audio/mpeg') is empty. Secondary fallback: Browser SpeechSynthesis.
+- Settings stored in localStorage (deck/corpus/settings). Key stored locally only.
+- Self‑test panel to log support for mp3/wav and attempt a test phrase.
+
+### Data models
+Follow exactly the DeckItem/Corpus/Settings shapes described in the brief (id, term, type, translation, occurrences, examples[0..3], ease, interval, due, reps, lapses; corpus maps; settings with ttsEngine/openaiVoice/openaiModel/openaiFormat, etc.).
+
+### Files to create
+- src/App.tsx — main UI implementing tabs and logic. Export default: `export default function GOTVocabTrainer() { return <App/> }`.
+- src/lib/text.ts — `normalizeLine`, `tokenize`, `parseSRT`.
+- src/lib/scheduler.ts — `schedule(item, q)` and clamps.
+- src/lib/tts.ts — `speakOpenAI(text, { apiKey, model, voice, format, audioEl })`.
+- src/styles/tailwind.css; postcss/tailwind configs.
+- test files using Vitest + jsdom:
+  - src/lib/scheduler.spec.ts (as in brief)
+  - src/lib/text.spec.ts (as in brief)
+  - src/lib/tts.spec.ts (as in brief; mock fetch + audio, assert mp3→wav fallback)
+
+### UI details
+- Minimal Tailwind styling per brief. Buttons with rounded corners, subtle borders. Provide search on deck list, quick ▶ to jump to a card.
+- STUDY shows term, 🔈 pronounce, examples with individual 🔈 buttons.
+- BUILD page accepts multiple .srt files, exposes deckSize, phraseShare sliders.
+- MANAGE has select between Browser/OpenAI, API key input (password field), voice/model/format, test button, and a self‑test log panel.
+
+### Requirements
+- Fix the prior default export syntax bug using `export default function GOTVocabTrainer() { return <App/> }`.
+- Prevent NotSupportedError by checking `audio.canPlayType` and using Accept header; fallback mp3→wav.
+- Use localStorage keys: got_vocab_deck_v1, got_vocab_corpus_v1, got_vocab_settings_v3.
+- Do not introduce external state managers; keep it in React state.
+
+### Tests
+- Implement tests exactly as shown in the brief snippets. Add small additional assertions if needed but keep intent.
+- Tests must pass with `vitest run`.
+
+### Deliverables
+- A runnable Vite project with `npm run dev`, `npm run build`, `npm run test`.
+- All code strongly typed (TS). No any‑leaks unless unavoidable.
+
+### Notes
+- Do not send API keys anywhere except via runtime requests to api.openai.com from the browser. Leave a clear comment that keys live in localStorage.
+- Keep code modular. No dead code.
+```
+
+---
+
+## 11) Что дальше?
+
+* Скажи, пожалуйста, как именно должна вести себя кнопка 🔈 (только термин vs. ещё и пример) и какой формат аудио предпочитаешь по умолчанию. Я подстрою Prompt/код.
+* Если хочешь, добавлю секцию «тематики» (двор/война/религия/Север/Эссос) и генерацию под‑колод из корпуса.

@@ -1,0 +1,157 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Lato:wght@300;400;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom GOT Theme */
+@layer base {
+  :root {
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: 'Lato', sans-serif;
+    background-color: #121212;
+    color: #E0E0E0;
+    overflow-x: hidden;
+  }
+
+  #root {
+    height: 100vh;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Cinzel', serif;
+    font-weight: 600;
+    color: #D4AF37;
+  }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #1E1E1E;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #333333;
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #D4AF37;
+  }
+}
+
+@layer components {
+  .got-card {
+    @apply bg-got-surface border border-got-border rounded-lg shadow-got-card;
+  }
+
+  .got-button-primary {
+    @apply bg-got-gold text-got-bg font-semibold py-2 px-4 rounded-lg transition-all duration-200 hover:bg-opacity-90 hover:scale-105 focus:outline-none focus:ring-2 focus:ring-got-gold focus:ring-opacity-50;
+  }
+
+  .got-button-secondary {
+    @apply bg-got-surface text-got-text border border-got-border font-semibold py-2 px-4 rounded-lg transition-all duration-200 hover:border-got-gold hover:text-got-gold focus:outline-none focus:ring-2 focus:ring-got-gold focus:ring-opacity-50;
+  }
+
+  .got-input {
+    @apply bg-got-surface border border-got-border text-got-text placeholder-got-text-secondary rounded-lg px-3 py-2 focus:outline-none focus:border-got-gold focus:ring-1 focus:ring-got-gold transition-all duration-200;
+  }
+
+  .got-glassmorphism {
+    @apply bg-got-surface bg-opacity-60 backdrop-blur-sm border border-got-border border-opacity-30;
+  }
+
+  /* Animation utilities */
+  .flip-card {
+    perspective: 1000px;
+  }
+
+  .flip-card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    text-align: center;
+    transition: transform 0.6s;
+    transform-style: preserve-3d;
+  }
+
+  .flip-card.flipped .flip-card-inner {
+    transform: rotateY(180deg);
+  }
+
+  .flip-card-front, .flip-card-back {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    border-radius: 0.5rem;
+  }
+
+  .flip-card-back {
+    transform: rotateY(180deg);
+  }
+
+  /* 3D Perspective utilities */
+  .perspective-1000 {
+    perspective: 1000px;
+  }
+
+  .transform-style-preserve-3d {
+    transform-style: preserve-3d;
+  }
+
+  .backface-hidden {
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+  }
+
+  .rotate-y-180 {
+    transform: rotateY(180deg);
+  }
+}
+
+@layer utilities {
+  .text-shadow {
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  }
+
+  .glow-gold {
+    box-shadow: 0 0 20px rgba(212, 175, 55, 0.3);
+  }
+
+  .glow-gold-strong {
+    box-shadow: 0 0 30px rgba(212, 175, 55, 0.5);
+  }
+}
+
+/* Custom animations */
+@keyframes shimmer {
+  0% {
+    background-position: -200px 0;
+  }
+  100% {
+    background-position: calc(200px + 100%) 0;
+  }
+}
+
+.shimmer {
+  background: linear-gradient(90deg, #1E1E1E 0px, #333333 50px, #1E1E1E 100px);
+  background-size: 200px 100%;
+  animation: shimmer 1.5s infinite;
+}

@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(C:\\Users\\chavg\\OneDrive\\Desktop\\Vibe Projects\\got-vocab-trainer/**)",
+      "Bash(npm create:*)",
+      "Bash(npm install)",
+      "Bash(npm install:*)",
+      "Bash(npx tailwindcss init:*)",
+      "Bash(npm run dev:*)",
+      "Bash(npm uninstall:*)",
+      "mcp__kapture__list_tabs",
+      "mcp__kapture__navigate",
+      "mcp__kapture__screenshot",
+      "mcp__kapture__console_logs",
+      "mcp__kapture__dom",
+      "mcp__kapture__reload",
+      "mcp__kapture__click",
+      "Bash(npm test)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
